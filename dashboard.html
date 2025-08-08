@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Dashboard Lokasi Real-time</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+  body{margin:0;font-family:Arial,Helvetica,sans-serif}
+  #map{height:80vh}
+  .topbar{padding:10px;background:#fff;border-bottom:1px solid #eee;display:flex;align-items:center;gap:12px}
+  .info{font-size:14px}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="info"><strong>Dashboard Lokasi</strong> — Real-time</div>
+  <div id="status">Status: connecting...</div>
+</div>
+<div id="map"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const statusEl = document.getElementById('status');
+
+// init map
+const map = L.map('map').setView([0,0], 2);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19,
+  attribution: '&copy; OpenStreetMap'
+}).addTo(map);
+
+let polyline = L.polyline([], {weight:4}).addTo(map);
+let latestMarker = null;
+let coords = [];
+
+// fetch recent locations on load
+async function loadRecent(){
+  try {
+    const r = await fetch('/locations');
+    if(r.ok){
+      const data = await r.json();
+      if(Array.isArray(data.recent)) {
+        coords = data.recent.map(e => [e.lat, e.lon]);
+        if(coords.length) {
+          polyline.setLatLngs(coords);
+          map.fitBounds(polyline.getBounds(), {maxZoom: 16});
+          const last = coords[coords.length-1];
+          if(latestMarker) map.removeLayer(latestMarker);
+          latestMarker = L.marker(last).addTo(map).bindPopup('Latest').openPopup();
+        }
+      }
+    }
+  } catch(e) {
+    console.warn('Failed load recent', e);
+  }
+}
+
+loadRecent();
+
+// SSE for live updates
+const evtSrc = new EventSource('/stream');
+evtSrc.onopen = () => { statusEl.textContent = 'Status: connected'; }
+evtSrc.onerror = () => { statusEl.textContent = 'Status: disconnected'; }
+evtSrc.onmessage = (ev) => {
+  try {
+    const obj = JSON.parse(ev.data);
+    if(obj.lat && obj.lon){
+      const latlng = [obj.lat, obj.lon];
+      coords.push(latlng);
+      polyline.addLatLng(latlng);
+      if(latlng) {
+        if(latestMarker) map.removeLayer(latestMarker);
+        latestMarker = L.marker(latlng).addTo(map);
+        latestMarker.bindPopup('Live: ' + new Date(obj.receivedAt).toLocaleString()).openPopup();
+      }
+      if(coords.length===1) map.setView(latlng, 15);
+    }
+  } catch(e) {
+    console.warn('Invalid SSE data', e);
+  }
+};
+</script>
+</body>
+</html>

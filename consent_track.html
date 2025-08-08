@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Bagikan Lokasi (Dengan Persetujuan)</title>
+<style>
+  :root{--bg:#f7f9fb;--card:#ffffff;--accent:#25D366;--muted:#6b7280}
+  body{font-family:Inter,Arial,Helvetica,sans-serif;background:var(--bg);padding:24px;max-width:720px;margin:auto}
+  .card{background:var(--card);border-radius:12px;padding:20px;box-shadow:0 6px 20px rgba(2,6,23,0.06)}
+  h1{margin:0 0 8px;color:#0f172a}
+  p.muted{color:var(--muted);margin-top:0}
+  ul{color:#0f172a}
+  .actions{margin-top:18px}
+  button{background:var(--accent);color:#fff;border:none;padding:12px 18px;border-radius:10px;font-size:15px;cursor:pointer}
+  button.secondary{background:#ef4444;margin-left:8px}
+  .status{margin-top:12px;color:#0f172a}
+  .small{font-size:13px;color:var(--muted)}
+  footer{margin-top:18px;font-size:13px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Bagikan Lokasi Sekarang</h1>
+  <p class="muted">
+    Halaman ini akan meminta izin untuk mengakses lokasi perangkat Anda. Jika Anda setuju, lokasi akan dikirim secara berkala ke pemilik link selama halaman tetap dibuka.
+  </p>
+
+  <p><strong>Ringkasan singkat:</strong></p>
+  <ul>
+    <li><strong>Pengirim:</strong> (ganti jika perlu)</li>
+    <li><strong>Tujuan:</strong> Mengirim lokasi real-time ke server yang aman</li>
+    <li><strong>Frekuensi:</strong> Saat lokasi berubah (dibatasi minimal 5 detik)</li>
+  </ul>
+
+  <p class="small"><strong>Privasi:</strong> Hanya koordinat (lat, lon), akurasi, timestamp, dan user-agent yang akan dikirim. Data disimpan sementara. Tutup halaman untuk berhenti berbagi.</p>
+
+  <div class="actions">
+    <button id="btnStart">Setuju & Mulai Bagikan Lokasi</button>
+    <button id="btnStop" class="secondary" style="display:none">Stop</button>
+  </div>
+
+  <p class="status" id="status">Status: Menunggu persetujuan.</p>
+
+  <footer>
+    Pastikan URL SERVER dan API_KEY sudah dikonfigurasi di skrip sebelum di-upload ke hosting publik.
+  </footer>
+</div>
+
+<script>
+/* CONFIG: ubah sebelum upload */
+const SERVER_URL = "/api/locations"; // relative -> same host as where this file is served
+const API_KEY = "REPLACE_WITH_SECURE_TOKEN";           // ganti token yang sama di server
+const MIN_INTERVAL_MS = 5000; // minimal 5 detik antar kirim (throttle)
+
+let watchId = null;
+let lastSentAt = 0;
+
+const btnStart = document.getElementById('btnStart');
+const btnStop  = document.getElementById('btnStop');
+const statusEl = document.getElementById('status');
+
+btnStart.addEventListener('click', startSharing);
+btnStop.addEventListener('click', stopSharing);
+
+function updateStatus(txt) { statusEl.textContent = 'Status: ' + txt; }
+
+async function startSharing(){
+  if(!('geolocation' in navigator)){ alert('Perangkat Anda tidak mendukung Geolocation.'); return; }
+  updateStatus('Meminta izin lokasi...');
+  try {
+    await new Promise((resolve, reject) => {
+      navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy:true, timeout:15000 });
+    });
+  } catch(err) {
+    alert('Gagal mendapatkan izin/koordinat: ' + (err.message || err));
+    updateStatus('Izin ditolak / gagal.');
+    return;
+  }
+
+  watchId = navigator.geolocation.watchPosition(onPosition, onError, {
+    enableHighAccuracy:true, maximumAge:0, timeout:15000
+  });
+
+  btnStart.style.display='none';
+  btnStop.style.display='inline-block';
+  updateStatus('Berbagi lokasi... (tutup halaman untuk berhenti)');
+}
+
+function stopSharing(){
+  if(watchId!==null){ navigator.geolocation.clearWatch(watchId); watchId = null; }
+  btnStop.style.display='none';
+  btnStart.style.display='inline-block';
+  updateStatus('Berhenti berbagi.');
+}
+
+async function onPosition(position){
+  const now = Date.now();
+  if(now - lastSentAt < MIN_INTERVAL_MS) return;
+  lastSentAt = now;
+
+  const payload = {
+    lat: position.coords.latitude,
+    lon: position.coords.longitude,
+    accuracy: position.coords.accuracy,
+    timestamp: position.timestamp,
+    ua: navigator.userAgent
+  };
+
+  try {
+    const r = await fetch(SERVER_URL, {
+      method: 'POST',
+      headers: { 'Content-Type':'application/json', 'x-api-key': API_KEY },
+      body: JSON.stringify(payload),
+      credentials: 'omit'
+    });
+    if(!r.ok){
+      console.warn('Server responded', r.status, await r.text());
+      updateStatus('Gagal mengirim ke server (response '+r.status+')');
+    } else {
+      updateStatus('Lokasi terkirim — menunggu pembaruan...');
+    }
+  } catch(e){
+    console.warn('Network error', e);
+    updateStatus('Gagal mengirim (jaringan).');
+  }
+}
+
+function onError(err){
+  console.error('Geolocation error', err);
+  updateStatus('Gagal dapatkan lokasi: ' + (err.message || err.code));
+}
+</script>
+</body>
+</html>

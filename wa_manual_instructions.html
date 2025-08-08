@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Instruksi Kirim Lokasi via WhatsApp</title>
+<style>
+  body{font-family:Arial,Helvetica,sans-serif;max-width:720px;margin:24px auto;background:#f7f7fb;padding:20px}
+  .card{background:#fff;padding:18px;border-radius:10px;box-shadow:0 6px 18px rgba(2,6,23,0.06)}
+  h1{color:#0f172a}
+  ol{color:#0f172a}
+  .wa-btn{display:inline-block;margin-top:12px;padding:12px 16px;background:#25D366;color:#fff;border-radius:8px;text-decoration:none}
+  .template{background:#f3f4f6;padding:10px;border-radius:8px;margin-top:8px;font-family:monospace;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Bagikan Lokasi lewat WhatsApp (Panduan Singkat)</h1>
+  <p>Jika target tidak mau membuka link, minta mereka untuk mengirim lokasi lewat fitur bawaan WhatsApp. Berikut cara cepat yang bisa Anda kirim ke mereka.</p>
+
+  <h3>Langkah manual (untuk target):</h3>
+  <ol>
+    <li>Buka chat WhatsApp dengan orang yang ingin Anda kirimi lokasi.</li>
+    <li>Tekan ikon lampiran (📎) lalu pilih <strong>Lokasi</strong> (Location).</li>
+    <li>Pilih <strong>Kirim lokasi saat ini</strong> / <strong>Send your current location</strong>.</li>
+    <li>Tekan <strong>Send</strong>.</li>
+  </ol>
+
+  <h3>Pesan template yang bisa Anda kirim (tinggal copy & paste):</h3>
+  <div class="template" id="template">
+Halo, bisa tolong kirim lokasi kamu sekarang via WhatsApp?  
+Caranya: Chat > Lampiran (📎) > Lokasi > Kirim Lokasi Saat Ini.  
+Terima kasih!
+  </div>
+
+  <a class="wa-btn" id="sendToTarget" href="#" target="_blank">Buka WhatsApp untuk kirim template</a>
+
+  <p style="margin-top:12px" class="small">Catatan: tombol di atas membuka WhatsApp web/mobile untuk mengirim pesan template ke nomor tujuan. Ganti nomor tujuan di parameter link jika perlu.</p>
+
+  <div style="margin-top:12px">
+    <label for="number">Nomor tujuan (format internasional, tanpa +):</label><br/>
+    <input id="number" type="text" placeholder="62812..." style="padding:8px;border-radius:6px;border:1px solid #ddd;width:60%;margin-top:8px"/>
+    <button id="updateBtn" style="padding:8px 12px;border-radius:6px;margin-left:8px">Perbarui</button>
+  </div>
+</div>
+
+<script>
+const templateText = document.getElementById('template').textContent.trim();
+const sendBtn = document.getElementById('sendToTarget');
+const numberInput = document.getElementById('number');
+const updateBtn = document.getElementById('updateBtn');
+
+let targetNumber = '';
+
+function updateLink(){
+  if(!targetNumber) {
+    sendBtn.href = '#';
+    sendBtn.textContent = 'Isi nomor tujuan untuk buka WhatsApp';
+    return;
+  }
+  const url = 'https://wa.me/' + encodeURIComponent(targetNumber) + '?text=' + encodeURIComponent(templateText);
+  sendBtn.href = url;
+  sendBtn.textContent = 'Buka WhatsApp untuk kirim template';
+}
+
+updateBtn.addEventListener('click', ()=>{
+  targetNumber = numberInput.value.trim();
+  updateLink();
+  if(targetNumber) alert('Link WhatsApp diperbarui. Klik tombol "Buka WhatsApp..." untuk mengirim.');
+});
+</script>
+</body>
+</html>
